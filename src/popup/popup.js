@@ -12,6 +12,7 @@ import { updateTheme, watchTheme } from '../theme/apply-theme.js';
 
 // Import FuzzySearch for fuzzy search
 import FuzzySearch from './fuse.js';
+import { findFolded } from './search-text.js';
 
 // Register the <iconify-icon> web component. Icon SVGs are lazy-fetched from
 // the Iconify API on first use — mirrors the web UI's @iconify/react <Icon/>.
@@ -2623,14 +2624,13 @@ function filterTreeContainer(container, query) {
 
   if (!query) return;
 
-  const lowerQuery = query.toLowerCase();
   const allNodes = Array.from(container.querySelectorAll('.tree-node'));
 
-  // Collect paths whose label matches the query
+  // Collect paths whose label matches the query, ignoring case and accents
   const matchingPaths = new Set();
   allNodes.forEach(node => {
     const label = node.querySelector('.node-label');
-    if (label && label.textContent.toLowerCase().includes(lowerQuery)) {
+    if (label && findFolded(label.textContent, query)) {
       matchingPaths.add(node.dataset.path);
     }
   });
@@ -2673,18 +2673,18 @@ function filterTreeContainer(container, query) {
 
     if (matchingPaths.has(path) && label && label.textContent !== '/') {
       const original = label.textContent;
-      const lowerText = original.toLowerCase();
-      const idx = lowerText.indexOf(lowerQuery);
-      if (idx !== -1) {
+      const found = findFolded(original, query);
+      if (found) {
+        const [start, end] = found;
         label.dataset.originalText = original;
         label.textContent = '';
-        if (idx > 0) label.appendChild(document.createTextNode(original.slice(0, idx)));
+        if (start > 0) label.appendChild(document.createTextNode(original.slice(0, start)));
         const mark = document.createElement('mark');
         mark.className = 'search-highlight';
-        mark.textContent = original.slice(idx, idx + lowerQuery.length);
+        mark.textContent = original.slice(start, end);
         label.appendChild(mark);
-        if (idx + lowerQuery.length < original.length) {
-          label.appendChild(document.createTextNode(original.slice(idx + lowerQuery.length)));
+        if (end < original.length) {
+          label.appendChild(document.createTextNode(original.slice(end)));
         }
       }
     }

@@ -1,5 +1,8 @@
 // Lightweight Fuzzy Search Implementation
-// Compatible alternative to Fuse.js for browser extension
+// Compatible alternative to Fuse.js for browser extension.
+// Matching ignores case and accents; match indices point into the original value.
+
+import { foldSearchText, foldWithOffsets } from './search-text.js';
 
 export default class FuzzySearch {
   constructor(data, options = {}) {
@@ -23,7 +26,7 @@ export default class FuzzySearch {
     }
 
     const results = [];
-    const searchQuery = query.toLowerCase().trim();
+    const searchQuery = foldSearchText(query).trim();
 
     this.data.forEach((item, index) => {
       const searchResult = this.searchItem(item, searchQuery, index);
@@ -94,7 +97,7 @@ export default class FuzzySearch {
       }
     }
 
-    return value ? String(value).toLowerCase() : null;
+    return value ? String(value) : null;
   }
 
   fuzzyMatch(text, pattern) {
@@ -102,24 +105,26 @@ export default class FuzzySearch {
       return { isMatch: false, score: 1, indices: [] };
     }
 
-    const textLower = text.toLowerCase();
-    const patternLower = pattern.toLowerCase();
+    const { folded, starts, ends } = foldWithOffsets(text);
+    const foldedPattern = foldSearchText(pattern);
+    // Inclusive [start, end] in the folded text -> inclusive range in the original.
+    const toOriginal = ([start, end]) => [starts[start], ends[end] - 1];
 
     // Exact match gets best score
-    if (textLower.includes(patternLower)) {
-      const startIndex = textLower.indexOf(patternLower);
+    const startIndex = folded.indexOf(foldedPattern);
+    if (startIndex !== -1) {
       return {
         isMatch: true,
         score: 0.1,
-        indices: [[startIndex, startIndex + patternLower.length - 1]]
+        indices: [toOriginal([startIndex, startIndex + foldedPattern.length - 1])]
       };
     }
 
     // Fuzzy matching using Bitap algorithm (simplified)
-    const result = this.bitapSearch(textLower, patternLower);
+    const result = this.bitapSearch(folded, foldedPattern);
 
     if (result.isMatch && result.score <= this.options.threshold) {
-      return result;
+      return { ...result, indices: result.indices.map(toOriginal) };
     }
 
     return { isMatch: false, score: 1, indices: [] };
