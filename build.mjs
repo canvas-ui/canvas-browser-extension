@@ -27,6 +27,7 @@ let buildConfig = {
     'background/service-worker': 'src/background/service-worker.js',
     'popup/popup': 'src/popup/popup.js',
     'settings/settings': 'src/settings/settings.js',
+    'viewer/viewer': 'src/viewer/viewer.js',
   },
   bundle: true,
   outdir: outdir,
@@ -63,6 +64,7 @@ const cssBuildConfig = {
   entryPoints: {
     'popup/popup': 'src/popup/popup.css',
     'settings/settings': 'src/settings/settings.css',
+    'viewer/viewer': 'src/viewer/viewer.css',
   },
   bundle: true,
   outdir: outdir,
@@ -93,6 +95,25 @@ const themeInitBuildConfig = {
   target,
 }
 
+/*
+ * The page-saving scripts the service worker injects into a tab with
+ * chrome.scripting.executeScript. Injected files run as classic scripts, so
+ * these are IIFE bundles: SingleFile's hooks for the page's main world and the
+ * capture code for the extension's isolated world (see src/capture/).
+ */
+const captureBuildConfig = {
+  entryPoints: {
+    'capture/page-hooks': 'src/capture/page-hooks.js',
+    'capture/page-capture': 'src/capture/page-capture.js',
+  },
+  bundle: true,
+  outdir: outdir,
+  minify: !isDev,
+  legalComments: 'none',
+  format: 'iife',
+  target,
+}
+
 async function deleteOldDir() {
   await fs.remove(outdir)
   await fs.remove(packagesDir)
@@ -101,6 +122,9 @@ async function deleteOldDir() {
 async function runEsbuild() {
   console.log('Building JavaScript files...')
   await esbuild.build(buildConfig)
+
+  console.log('Building the page-saving scripts...')
+  await esbuild.build(captureBuildConfig)
 
   console.log('Building the pre-paint theme applier...')
   await esbuild.build(themeInitBuildConfig)
@@ -187,6 +211,15 @@ async function exportForBrowser(browser) {
     { src: 'src/settings/settings.html', dst: 'settings/settings.html' },
     { src: 'build/settings/settings.js', dst: 'settings/settings.js' },
     { src: 'build/settings/settings.css', dst: 'settings/settings.css' },
+
+    // Saved copy viewer
+    { src: 'src/viewer/viewer.html', dst: 'viewer/viewer.html' },
+    { src: 'build/viewer/viewer.js', dst: 'viewer/viewer.js' },
+    { src: 'build/viewer/viewer.css', dst: 'viewer/viewer.css' },
+
+    // Page saving (SingleFile), injected into the tab by SAVE_PAGE
+    { src: 'build/capture/page-hooks.js', dst: 'capture/page-hooks.js' },
+    { src: 'build/capture/page-capture.js', dst: 'capture/page-capture.js' },
 
     // Manifest (browser-specific)
     { src: `manifest-${browser}.json`, dst: 'manifest.json' },

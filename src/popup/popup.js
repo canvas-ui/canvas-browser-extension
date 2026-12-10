@@ -20,14 +20,14 @@ import 'iconify-icon';
 
 // SVG icon paths for action buttons
 const ICON = {
-  // cloud-upload: send tab up to Canvas (the bound context / current path)
-  sync: '<path d="M12 13v8"/><polyline points="8 17 12 13 16 17"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>',
+  // bookmark-plus: save the tab's link to the current folder
+  sync: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/>',
   // cloud-download: pull tab from Canvas down into the browser
+  // archive box: the copy of the page saved in Canvas
+  savedCopy: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   open: '<path d="M12 13v8"/><polyline points="8 17 12 21 16 17"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>',
-  // folder with an arrow dropping in: file tab into a folder you choose
-  syncTo: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="10" x2="12" y2="15"/><polyline points="9 13 12 16 15 13"/>',
-  // send out and close: tab leaves the browser
-  syncClose: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  // folder-plus: save to folders you choose
+  syncTo: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/>',
   close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   // minus-circle: remove from this context (kept in the database)
   remove: '<circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/>',
@@ -48,9 +48,11 @@ function createSvgIcon(pathsStr, size = 14) {
 let connectionStatus, connectionText, contextId, contextUrl;
 let searchInput, sendNewTabsToCanvas, openTabsAddedToCanvas, showSyncedTabs, showHiddenTabs, showAllCanvasTabs;
 let browserToCanvasList, canvasToBrowserList;
-let syncAllBtn, syncToAllBtn, closeAllBtn, openAllBtn, canvasPrevPageBtn, canvasNextPageBtn, settingsBtn, dockBtn, logoBtn, selectorBtn, addPageBtn, schemeBtn;
+let openAllBtn, canvasPrevPageBtn, canvasNextPageBtn, settingsBtn, dockBtn, logoBtn, selectorBtn, schemeBtn;
+let pageCard, pageCardFavicon, pageCardTitle, pageCardHost, pageCardStatus, saveLinkBtn, savePageBtn, saveToBtn, closeAfterSaveInput;
 let browserBulkActions, canvasBulkActions;
-let syncSelectedBtn, syncToSelectedBtn, syncCloseSelectedBtn, closeSelectedBtn, openSelectedBtn, removeSelectedBtn, deleteSelectedBtn;
+let syncSelectedBtn, syncToSelectedBtn, savePagesSelectedBtn, closeSelectedBtn, openSelectedBtn, openSavedSelectedBtn, removeSelectedBtn, deleteSelectedBtn;
+let pageCardSavedBtn;
 let selectAllBrowser, selectAllCanvas;
 let browserTabsHeader, canvasTabsHeader, canvasPageIndicator;
 let toast;
@@ -73,7 +75,7 @@ let selectionBackBtn, contextsSelectionTab, workspacesSelectionTab;
 let contextsList, workspacesList;
 
 // Sync To panel elements
-let syncToOverlay, syncToTree, syncToPanelClose, syncToCount, syncToSearchInput, syncToSearchClear, syncToPinned, syncToConfirmBtn, syncToConfirmCloseBtn, syncToCurrentBtn, syncToCurrentCloseBtn;
+let syncToOverlay, syncToTree, syncToPanelClose, syncToCount, syncToSearchInput, syncToSearchClear, syncToPinned, syncToConfirmBtn, syncToPageCopy;
 
 // Floating "New Folder" context menu element (shared by both trees)
 let treeCtxMenuEl = null;
@@ -328,10 +330,19 @@ function initializeElements() {
   browserToCanvasList = document.getElementById('browserToCanvasList');
   canvasToBrowserList = document.getElementById('canvasToBrowserList');
 
+  // Current page card
+  pageCard = document.getElementById('pageCard');
+  pageCardFavicon = document.getElementById('pageCardFavicon');
+  pageCardTitle = document.getElementById('pageCardTitle');
+  pageCardHost = document.getElementById('pageCardHost');
+  pageCardStatus = document.getElementById('pageCardStatus');
+  pageCardSavedBtn = document.getElementById('pageCardSavedBtn');
+  saveLinkBtn = document.getElementById('saveLinkBtn');
+  savePageBtn = document.getElementById('savePageBtn');
+  saveToBtn = document.getElementById('saveToBtn');
+  closeAfterSaveInput = document.getElementById('closeAfterSave');
+
   // Action buttons
-  syncAllBtn = document.getElementById('syncAllBtn');
-  syncToAllBtn = document.getElementById('syncToAllBtn');
-  closeAllBtn = document.getElementById('closeAllBtn');
   openAllBtn = document.getElementById('openAllBtn');
   canvasPrevPageBtn = document.getElementById('canvasPrevPageBtn');
   canvasNextPageBtn = document.getElementById('canvasNextPageBtn');
@@ -341,9 +352,10 @@ function initializeElements() {
   canvasBulkActions = document.getElementById('canvasBulkActions');
   syncSelectedBtn = document.getElementById('syncSelectedBtn');
   syncToSelectedBtn = document.getElementById('syncToSelectedBtn');
-  syncCloseSelectedBtn = document.getElementById('syncCloseSelectedBtn');
+  savePagesSelectedBtn = document.getElementById('savePagesSelectedBtn');
   closeSelectedBtn = document.getElementById('closeSelectedBtn');
   openSelectedBtn = document.getElementById('openSelectedBtn');
+  openSavedSelectedBtn = document.getElementById('openSavedSelectedBtn');
   removeSelectedBtn = document.getElementById('removeSelectedBtn');
   deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
 
@@ -383,12 +395,7 @@ function initializeElements() {
   syncToSearchClear = document.getElementById('syncToSearchClear');
   syncToPinned = document.getElementById('syncToPinned');
   syncToConfirmBtn = document.getElementById('syncToConfirmBtn');
-  syncToConfirmCloseBtn = document.getElementById('syncToConfirmCloseBtn');
-  syncToCurrentBtn = document.getElementById('syncToCurrentBtn');
-  syncToCurrentCloseBtn = document.getElementById('syncToCurrentCloseBtn');
-
-  // Ad-hoc "send current page" button (header)
-  addPageBtn = document.getElementById('addPageBtn');
+  syncToPageCopy = document.getElementById('syncToPageCopy');
 
   toast = document.getElementById('toast');
 }
@@ -454,24 +461,26 @@ function setupEventListeners() {
   canvasPrevPageBtn.addEventListener('click', () => void loadCanvasPage(canvasPagination.offset - canvasPagination.limit));
   canvasNextPageBtn.addEventListener('click', () => void loadCanvasPage(canvasPagination.offset + canvasPagination.limit));
 
+  // Current page card
+  saveLinkBtn.addEventListener('click', () => void withActiveTab(tab => handleSyncTab(tab)));
+  savePageBtn.addEventListener('click', () => void withActiveTab(tab => handleSavePages([tab.id])));
+  saveToBtn.addEventListener('click', () => void withActiveTab(tab => openSyncToPanel([tab.id])));
+  closeAfterSaveInput.addEventListener('change', () => {
+    void chrome.storage.local.set({ [CLOSE_AFTER_SAVE_KEY]: closeAfterSaveInput.checked });
+  });
+
   // Action buttons
-  syncAllBtn.addEventListener('click', () => handleSyncAll());
-  syncToAllBtn.addEventListener('click', () => handleSyncToAll());
-  closeAllBtn.addEventListener('click', () => handleCloseAll());
   openAllBtn.addEventListener('click', () => handleOpenAll());
 
   // Bulk actions
   syncSelectedBtn.addEventListener('click', () => handleSyncSelected());
   syncToSelectedBtn.addEventListener('click', () => handleSyncToSelected());
-  syncCloseSelectedBtn.addEventListener('click', () => handleSyncAndCloseSelected());
+  savePagesSelectedBtn.addEventListener('click', () => void handleSavePages(Array.from(selectedBrowserTabs)));
   closeSelectedBtn.addEventListener('click', () => handleCloseSelected());
 
   // Sync To panel
   syncToPanelClose.addEventListener('click', () => closeSyncToPanel());
   syncToConfirmBtn.addEventListener('click', () => handleSyncToConfirm());
-  syncToConfirmCloseBtn?.addEventListener('click', () => handleSyncToConfirmAndClose());
-  syncToCurrentBtn?.addEventListener('click', () => handleSyncToCurrentPath());
-  syncToCurrentCloseBtn?.addEventListener('click', () => handleSyncToCurrentPathAndClose());
   syncToSearchInput.addEventListener('input', () => {
     const query = syncToSearchInput.value.trim();
     syncToSearchClear.style.display = query ? 'inline-flex' : 'none';
@@ -483,17 +492,14 @@ function setupEventListeners() {
     filterTreeContainer(syncToTree, '');
   });
 
-  // Ad-hoc "send current page": left-click opens the Sync To tree for the active
-  // tab, then drives the confirm once a path is picked; right-click cancels.
-  addPageBtn.addEventListener('click', (event) => void handleAddPageClick(event));
-  addPageBtn.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    if (syncToOverlay.classList.contains('open')) closeSyncToPanel();
-  });
-
   // Right-click any tree node (main tree or Sync To tree) → New Folder
   setupTreeContextMenus();
   openSelectedBtn.addEventListener('click', () => handleOpenSelected());
+  openSavedSelectedBtn.addEventListener('click', () => void openSavedCopies(Array.from(selectedCanvasTabs)));
+  pageCardSavedBtn.addEventListener('click', () => {
+    const doc = activeTabDocument();
+    if (doc) void openSavedCopies([doc.id]);
+  });
   removeSelectedBtn.addEventListener('click', () => handleRemoveSelected());
   deleteSelectedBtn.addEventListener('click', () => handleDeleteSelected());
 
@@ -612,7 +618,7 @@ async function loadInitialData() {
     // Initialize section header based on checkbox state
     const sectionHeader = document.querySelector('#browser-to-canvas .section-header h3');
     if (sectionHeader) {
-      sectionHeader.textContent = showingSyncedTabs ? 'Browser Tabs' : 'Unsynced Browser Tabs';
+      sectionHeader.textContent = showingSyncedTabs ? 'All open tabs' : 'Tabs not saved yet';
     }
 
     // Initialize Canvas section header based on checkbox state
@@ -620,6 +626,7 @@ async function loadInitialData() {
 
     // Load sync settings
     await loadSyncSettings();
+    await loadCloseAfterSave();
 
     // Load tabs if connected (or always load for debugging)
     console.log('Loading tabs...');
@@ -1376,10 +1383,10 @@ function updateTabCountHeaders() {
   if (isSearching) {
     const visibleBrowserTabs = browserToCanvasList.querySelectorAll('.tab-item:not([style*="display: none"])').length;
     const totalBrowserTabs = browserTabs.length;
-    const headerText = showingSyncedTabs ? 'Browser Tabs' : 'Unsynced Browser Tabs';
+    const headerText = showingSyncedTabs ? 'All open tabs' : 'Tabs not saved yet';
     browserTabsHeader.textContent = `${headerText} (${visibleBrowserTabs}/${totalBrowserTabs})`;
   } else {
-    const headerText = showingSyncedTabs ? 'Browser Tabs' : 'Unsynced Browser Tabs';
+    const headerText = showingSyncedTabs ? 'All open tabs' : 'Tabs not saved yet';
     browserTabsHeader.textContent = `${headerText} (${browserTabs.length})`;
   }
 
@@ -1439,15 +1446,16 @@ function getSyncToTabIdsForWindow(windowId) {
 
 function renderBrowserTabs() {
   console.log('Rendering browser tabs, count:', browserTabs.length);
+  renderPageCard();
 
   if (browserTabs.length === 0) {
     const emptyDiv = createSecureElement('div', { className: 'empty-state' });
     if (showingSyncedTabs) {
       emptyDiv.textContent = 'No browser tabs found';
     } else {
-      emptyDiv.appendChild(document.createTextNode('All tabs are already synced!'));
+      emptyDiv.appendChild(document.createTextNode('Every open tab is already saved'));
       emptyDiv.appendChild(document.createElement('br'));
-      const smallText = createSecureElement('small', {}, 'Check "Show Synced" to see all tabs');
+      const smallText = createSecureElement('small', {}, 'Tick "Show tabs already saved" to list them');
       emptyDiv.appendChild(smallText);
     }
     browserToCanvasList.textContent = '';
@@ -1479,7 +1487,7 @@ function renderBrowserTabs() {
     });
 
     const groupHeader = createSecureElement('div', { className: 'window-group-header' });
-    const titleText = `Window ${windowId}${isActiveWindow ? ' (current)' : ''} · ${windowUnsyncedIds.length} unsynced`;
+    const titleText = `Window ${windowId}${isActiveWindow ? ' (current)' : ''} · ${windowUnsyncedIds.length} not saved`;
     const groupTitle = createSecureElement('div', { className: 'window-group-title' }, titleText);
 
     const groupActions = createSecureElement('div', { className: 'window-group-actions' });
@@ -1488,7 +1496,7 @@ function renderBrowserTabs() {
       className: 'action-btn icon-btn small secondary',
       'data-action': 'sync-window',
       'data-window-id': windowId,
-      title: 'Sync all unsynced tabs in this window'
+      title: 'Save the links of this window\'s unsaved tabs to the current folder'
     });
     syncWindowBtn.appendChild(createSvgIcon(ICON.sync, 12));
     syncWindowBtn.disabled = !canSync;
@@ -1497,19 +1505,10 @@ function renderBrowserTabs() {
       className: 'action-btn icon-btn small primary',
       'data-action': 'sync-to-window',
       'data-window-id': windowId,
-      title: 'Sync window tabs to specific paths...'
+      title: 'Choose folders for this window\'s tabs'
     });
     syncToWindowBtn.appendChild(createSvgIcon(ICON.syncTo, 12));
     syncToWindowBtn.disabled = !currentConnection.connected || getSyncToTabIdsForWindow(windowId).length === 0;
-
-    const syncCloseWindowBtn = createSecureElement('button', {
-      className: 'action-btn icon-btn small warning',
-      'data-action': 'sync-close-window',
-      'data-window-id': windowId,
-      title: 'Sync and close all unsynced tabs in this window'
-    });
-    syncCloseWindowBtn.appendChild(createSvgIcon(ICON.syncClose, 12));
-    syncCloseWindowBtn.disabled = !canSync;
 
     const closeWindowBtn = createSecureElement('button', {
       className: 'action-btn icon-btn small danger',
@@ -1521,7 +1520,6 @@ function renderBrowserTabs() {
 
     groupActions.appendChild(syncWindowBtn);
     groupActions.appendChild(syncToWindowBtn);
-    groupActions.appendChild(syncCloseWindowBtn);
     groupActions.appendChild(closeWindowBtn);
 
     groupHeader.appendChild(groupTitle);
@@ -1608,7 +1606,7 @@ function renderBrowserTabs() {
         className: 'action-btn icon-btn small secondary',
         'data-action': 'sync',
         'data-tab-id': tab.id,
-        title: isSynced ? 'Already synced to Canvas' : 'Sync to Canvas (Ctrl+click: sync & close)'
+        title: isSynced ? 'Link already saved in Canvas' : 'Save link to the current folder'
       });
       syncButton.appendChild(createSvgIcon(ICON.sync, 12));
       if (isSynced) syncButton.disabled = true;
@@ -1618,7 +1616,7 @@ function renderBrowserTabs() {
         className: 'action-btn icon-btn small primary',
         'data-action': 'sync-to',
         'data-tab-id': tab.id,
-        title: isSynced ? 'Add to more paths...' : 'Sync to specific paths...'
+        title: isSynced ? 'Save to more folders…' : 'Choose folders…'
       });
       syncToButton.appendChild(createSvgIcon(ICON.syncTo, 12));
 
@@ -1732,6 +1730,15 @@ function renderCanvasTabs() {
     });
     openButton.appendChild(createSvgIcon(ICON.open, 12));
 
+    // Saved copy button - the page as saved in Canvas, without the live site
+    const savedCopyButton = hasSavedCopy(tab) ? createSecureElement('button', {
+      className: 'action-btn icon-btn small secondary',
+      'data-action': 'open-saved',
+      'data-document-id': tab.id,
+      title: 'Open the saved copy (from Canvas, works without the site)'
+    }) : null;
+    savedCopyButton?.appendChild(createSvgIcon(ICON.savedCopy, 12));
+
     // Remove button - take out of this context, keep in database
     const removeButton = createSecureElement('button', {
       className: 'action-btn icon-btn small warning',
@@ -1751,6 +1758,7 @@ function renderCanvasTabs() {
     deleteButton.appendChild(createSvgIcon(ICON.trash, 12));
 
     tabActions.appendChild(openButton);
+    if (savedCopyButton) tabActions.appendChild(savedCopyButton);
     tabActions.appendChild(removeButton);
     tabActions.appendChild(deleteButton);
 
@@ -3223,7 +3231,7 @@ function handleShowSyncedChange(event) {
   // Update the section header
   const sectionHeader = document.querySelector('#browser-to-canvas .section-header h3');
   if (sectionHeader) {
-    sectionHeader.textContent = showingSyncedTabs ? 'Browser Tabs' : 'Unsynced Browser Tabs';
+    sectionHeader.textContent = showingSyncedTabs ? 'All open tabs' : 'Tabs not saved yet';
   }
 
   // Update filter and re-render browser tabs
@@ -3280,17 +3288,16 @@ function updateBulkActionVisibility() {
 }
 
 // Tab action handlers (now called via event delegation)
-async function handleSyncTab(tab, shouldCloseAfterSync = false) {
+async function handleSyncTab(tab) {
   try {
     const tabId = tab.id;
-    console.log('Syncing tab:', tabId, shouldCloseAfterSync ? '(will close after sync)' : '');
+    const shouldCloseAfterSync = closeAfterSave();
 
     const response = await sendMessageToBackground('SYNC_TAB', { tab });
     console.log('Sync tab response:', response);
 
     if (response.success) {
       showSyncResultToast(response, { pageCount: 1 });
-      // If Ctrl was held, close the tab after successful sync
       if (shouldCloseAfterSync) {
         console.log('Closing tab after sync as requested:', tabId);
         await handleCloseTab(tabId);
@@ -3302,7 +3309,144 @@ async function handleSyncTab(tab, shouldCloseAfterSync = false) {
     }
   } catch (error) {
     console.error('Failed to sync tab:', error);
-    showToast(`Sync failed: ${error.message}`, 'error');
+    showToast(`Saving failed: ${error.message}`, 'error');
+  }
+}
+
+// ── Saving: the current page card, the close switch, page copies ────────────
+
+const CLOSE_AFTER_SAVE_KEY = 'canvas.closeAfterSave';
+
+/** Whether "Close tabs after saving" is on; every save action follows it. */
+function closeAfterSave() {
+  return closeAfterSaveInput?.checked === true;
+}
+
+async function loadCloseAfterSave() {
+  const stored = await chrome.storage.local.get(CLOSE_AFTER_SAVE_KEY);
+  if (closeAfterSaveInput) closeAfterSaveInput.checked = stored[CLOSE_AFTER_SAVE_KEY] === true;
+}
+
+function activeBrowserTab() {
+  return rawBrowserTabs.find(tab => tab.active && (currentWindowId == null || tab.windowId === currentWindowId)) || null;
+}
+
+async function withActiveTab(action) {
+  const tab = activeBrowserTab();
+  if (!tab || isInternalTab(tab)) {
+    showToast('This page cannot be saved', 'warning');
+    return;
+  }
+  await action(tab);
+}
+
+/** The tab you are on, with whether its link is in Canvas and the save buttons. */
+function renderPageCard() {
+  if (!pageCard) return;
+  const tab = activeBrowserTab();
+  if (!tab) {
+    pageCard.hidden = true;
+    return;
+  }
+  pageCard.hidden = false;
+  const savable = !isInternalTab(tab) && currentConnection.connected;
+  pageCardTitle.textContent = tab.title || tab.url || 'Untitled';
+  pageCardTitle.title = tab.title || '';
+  let host = '';
+  if (!isInternalTab(tab)) {
+    try { host = new URL(tab.url).hostname.replace(/^www\./, ''); } catch { host = ''; }
+  }
+  pageCardHost.textContent = host;
+  if (tab.favIconUrl && /^(https?:|data:)/.test(tab.favIconUrl)) {
+    pageCardFavicon.src = tab.favIconUrl;
+    pageCardFavicon.hidden = false;
+  } else {
+    pageCardFavicon.hidden = true;
+  }
+  const saved = syncedTabIds.has(tab.id);
+  pageCardStatus.textContent = !currentConnection.connected ? 'Not connected'
+    : isInternalTab(tab) ? 'Browser page, cannot be saved'
+      : saved ? 'Link saved in Canvas' : 'Not saved yet';
+  pageCardStatus.className = `page-card-status${saved ? ' saved' : ''}`;
+  pageCardSavedBtn.hidden = !hasSavedCopy(activeTabDocument());
+  saveLinkBtn.disabled = !savable || saved;
+  saveLinkBtn.title = saved ? 'The link is already saved. Use Save to… for more folders.' : 'Save this tab\'s link to the current folder';
+  savePageBtn.disabled = !savable;
+  saveToBtn.disabled = !savable;
+}
+
+/** Whether a link document has a saved copy (a page or file it includes). */
+function hasSavedCopy(doc) {
+  return Array.isArray(doc?.data?.relations) && doc.data.relations.some(relation => relation?.p === 'includes');
+}
+
+/** The Canvas document of the tab you are on, when it is in the listed page. */
+function activeTabDocument() {
+  const tab = activeBrowserTab();
+  const url = tab && normalizeTabUrl(tab.url);
+  return url ? canvasTabs.find(doc => normalizeTabUrl(doc.data?.url) === url) || null : null;
+}
+
+function currentWorkspaceName() {
+  if (currentConnection.mode === 'context') {
+    return currentConnection.context?.workspaceName || currentConnection.context?.workspaceId || currentConnection.workspace?.name || null;
+  }
+  return currentConnection.workspace?.name || currentConnection.workspace?.id || null;
+}
+
+/** Open the saved copy of each link in the viewer, one tab per link. */
+async function openSavedCopies(documentIds) {
+  const docs = documentIds.map(id => canvasTabs.find(doc => doc.id === id)).filter(hasSavedCopy);
+  if (docs.length === 0) {
+    showToast('No saved copy yet. Use Save page first.', 'info');
+    return;
+  }
+  const workspace = currentWorkspaceName();
+  for (const doc of docs) {
+    const query = new URLSearchParams({ doc: String(doc.id) });
+    if (workspace) query.set('ws', workspace);
+    if (doc.data?.url) query.set('url', doc.data.url);
+    if (doc.data?.title) query.set('title', doc.data.title);
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`viewer/viewer.html?${query}`), active: docs.length === 1 });
+  }
+}
+
+/**
+ * Save offline copies of pages (SingleFile, in each tab) next to their links,
+ * one tab after another; links are saved first where missing. Closes the tabs
+ * whose page was saved when the switch is on.
+ */
+async function handleSavePages(tabIds) {
+  const ids = tabIds.filter(id => {
+    const tab = rawBrowserTabs.find(t => t.id === id);
+    return tab && !isInternalTab(tab);
+  });
+  if (ids.length === 0) {
+    showToast('No pages to save', 'warning');
+    return;
+  }
+  const saved = [];
+  const failed = [];
+  for (const [index, tabId] of ids.entries()) {
+    const tab = rawBrowserTabs.find(t => t.id === tabId);
+    showToast(ids.length > 1 ? `Saving page ${index + 1} of ${ids.length}: ${tab?.title || ''}` : `Saving page: ${tab?.title || ''}`, 'info');
+    const response = await sendMessageToBackground('SAVE_PAGE', { tabId });
+    if (response?.success) saved.push(tabId);
+    else failed.push({ title: tab?.title || tab?.url || String(tabId), error: response?.error || 'Unknown error' });
+  }
+  if (failed.length === 0) {
+    showToast(saved.length === 1 ? 'Page saved to Canvas' : `${saved.length} pages saved to Canvas`, 'success');
+  } else if (saved.length === 0) {
+    showToast(failed.length === 1 ? `Saving the page failed: ${failed[0].error}` : `Saving ${failed.length} pages failed: ${failed[0].error}`, 'error');
+  } else {
+    showToast(`${saved.length} pages saved, ${failed.length} failed (${failed[0].title}: ${failed[0].error})`, 'warning');
+  }
+  if (failed.length) console.warn('Save page failures:', failed);
+  if (closeAfterSave() && saved.length) {
+    await closeTabs(saved);
+    saved.forEach(id => selectedBrowserTabs.delete(id));
+  } else {
+    await loadTabs();
   }
 }
 
@@ -3447,7 +3591,7 @@ function handleBrowserTabAction(event) {
     event.stopPropagation();
 
     const action = button.dataset.action;
-    if (action === 'sync-window' || action === 'sync-close-window' || action === 'close-window' || action === 'sync-to-window') {
+    if (action === 'sync-window' || action === 'close-window' || action === 'sync-to-window') {
       const windowId = parseInt(button.dataset.windowId);
       if (!Number.isInteger(windowId)) {
         console.error('No windowId found for action:', action);
@@ -3459,7 +3603,7 @@ function handleBrowserTabAction(event) {
         const tabIds = getSyncToTabIdsForWindow(windowId);
         if (tabIds.length > 0) openSyncToPanel(tabIds);
       } else {
-        handleSyncWindow(windowId, action === 'sync-close-window');
+        handleSyncWindow(windowId);
       }
       return;
     }
@@ -3475,10 +3619,8 @@ function handleBrowserTabAction(event) {
 
     switch (action) {
     case 'sync': {
-      console.log('Calling handleSyncTab with tabId:', tabId);
-      const shouldCloseAfterSync = event.ctrlKey || event.metaKey;
       const tab = browserTabs.find(t => t.id === tabId);
-      if (tab) handleSyncTab(tab, shouldCloseAfterSync);
+      if (tab) handleSyncTab(tab);
       break;
     }
     case 'sync-to':
@@ -3540,6 +3682,9 @@ function handleCanvasTabAction(event) {
     case 'open':
       console.log('Calling handleOpenCanvasTab with documentId:', documentId);
       handleOpenCanvasTab(documentId);
+      break;
+    case 'open-saved':
+      void openSavedCopies([documentId]);
       break;
     case 'remove':
       console.log('Calling handleRemoveCanvasTab with documentId:', documentId);
@@ -3881,79 +4026,7 @@ function createSecureElement(tagName, properties = {}, textContent = '') {
   return element;
 }
 
-// Bulk action handlers
-async function handleSyncAll() {
-  try {
-    console.log('🔧 handleSyncAll: Starting sync all operation');
 
-    // Use ALL browser tabs, not just the currently filtered ones
-    const allSyncableTabs = allBrowserTabs.filter(tab => {
-      // Only sync tabs that aren't already synced and are syncable
-      return !syncedTabIds.has(tab.id);
-    });
-
-    console.log('🔧 handleSyncAll: Tab filtering results:', {
-      totalBrowserTabs: allBrowserTabs.length,
-      syncedTabIds: Array.from(syncedTabIds),
-      unsyncedTabs: allSyncableTabs.length
-    });
-
-    console.log('🔧 handleSyncAll: Sample tab data:', allBrowserTabs.slice(0, 2).map(tab => ({
-      id: tab.id,
-      url: tab.url,
-      title: tab.title,
-      status: tab.status,
-      discarded: tab.discarded,
-      windowId: tab.windowId,
-      active: tab.active
-    })));
-
-    if (allSyncableTabs.length === 0) {
-      console.log('❌ handleSyncAll: No browser tabs to sync');
-      showToast('No unsynced tabs to sync', 'info');
-      return;
-    }
-
-    console.log(`🔧 handleSyncAll: Syncing ${allSyncableTabs.length} unsynced browser tabs out of ${allBrowserTabs.length} total`);
-    console.log('🔧 handleSyncAll: Tab details:', allSyncableTabs.map(tab => ({ id: tab.id, title: tab.title, url: tab.url })));
-
-    const tabIds = allSyncableTabs.map(tab => tab.id);
-    console.log('🔧 handleSyncAll: Sending message to background with tabIds:', tabIds);
-
-    const response = await sendMessageToBackground('SYNC_MULTIPLE_TABS', { tabIds });
-    console.log('🔧 handleSyncAll: Received response from background:', response);
-
-    if (response.success) {
-      console.log(`Synced ${response.successful}/${response.total} tabs`);
-      showSyncResultToast(response);
-      await loadTabs(); // Refresh lists
-    } else {
-      console.error('Failed to sync all tabs:', response.error);
-      showSyncResultToast(response);
-    }
-  } catch (error) {
-    console.error('Failed to sync all tabs:', error);
-    showToast(`Sync failed: ${error.message}`, 'error');
-  }
-}
-
-async function handleCloseAll() {
-  try {
-    console.log('Closing all browser tabs');
-
-    if (browserTabs.length === 0) {
-      console.log('No browser tabs to close');
-      return;
-    }
-
-    const tabIds = browserTabs.map(tab => tab.id);
-    await closeTabs(tabIds);
-
-    console.log('All browser tabs closed');
-  } catch (error) {
-    console.error('Failed to close all tabs:', error);
-  }
-}
 
 async function handleOpenAll() {
   try {
@@ -4020,13 +4093,14 @@ async function closeTabs(tabIds) {
   applyClosedBrowserTabs(tabIds);
 }
 
-async function handleSyncWindow(windowId, closeAfterSync = false) {
+async function handleSyncWindow(windowId) {
   try {
+    const closeAfterSync = closeAfterSave();
     const tabIds = getUnsyncedTabIdsForWindow(windowId);
     console.log(`${closeAfterSync ? 'Syncing+closing' : 'Syncing'} window ${windowId} tabs:`, tabIds);
 
     if (tabIds.length === 0) {
-      showToast('No unsynced tabs in this window', 'info');
+      showToast('Every tab in this window is already saved', 'info');
       return;
     }
 
@@ -4051,7 +4125,7 @@ async function handleSyncWindow(windowId, closeAfterSync = false) {
     }
   } catch (error) {
     console.error('Failed to sync window tabs:', error);
-    showToast(`Sync failed: ${error.message}`, 'error');
+    showToast(`Saving failed: ${error.message}`, 'error');
   }
 }
 
@@ -4087,47 +4161,23 @@ async function handleSyncSelected() {
     console.log('Sync selected response:', response);
 
     if (response.success) {
-      console.log(`Synced ${response.successful}/${response.total} selected tabs`);
       showSyncResultToast(response);
-      // Don't clear selections to allow multiple operations
-      await loadTabs(); // Refresh lists
+      if (closeAfterSave()) {
+        await closeTabs(selectedIds);
+        selectedBrowserTabs.clear();
+      } else {
+        await loadTabs(); // Keep the selection for a follow-up action
+      }
     } else {
       console.error('Failed to sync selected tabs:', response.error);
       showSyncResultToast(response);
     }
   } catch (error) {
     console.error('Failed to sync selected tabs:', error);
-    showToast(`Sync failed: ${error.message}`, 'error');
+    showToast(`Saving failed: ${error.message}`, 'error');
   }
 }
 
-async function handleSyncAndCloseSelected() {
-  try {
-    const selectedIds = Array.from(selectedBrowserTabs);
-    console.log('Syncing+closing selected tabs:', selectedIds);
-
-    if (selectedIds.length === 0) {
-      showToast('No tabs selected', 'warning');
-      return;
-    }
-
-    const response = await sendMessageToBackground('SYNC_MULTIPLE_TABS', { tabIds: selectedIds });
-    console.log('Sync+close selected response:', response);
-
-    if (!response.success) {
-      console.error('Failed to sync selected tabs:', response.error);
-      showSyncResultToast(response);
-      return;
-    }
-
-    showSyncResultToast(response);
-    await closeTabs(selectedIds);
-    selectedBrowserTabs.clear();
-  } catch (error) {
-    console.error('Failed to sync+close selected tabs:', error);
-    showToast(`Sync failed: ${error.message}`, 'error');
-  }
-}
 
 async function handleCloseSelected() {
   try {
@@ -4272,7 +4322,7 @@ function getCurrentSyncPath() {
 
 function showSyncResultToast(response, { pageCount } = {}) {
   if (!response) {
-    showToast('Sync failed: no response', 'error');
+    showToast('Saving failed: no response', 'error');
     return;
   }
   if (response.error === 'session_expired') return;
@@ -4283,13 +4333,13 @@ function showSyncResultToast(response, { pageCount } = {}) {
     const pathSuffix = path ? ` to ${path}` : '';
     const failed = response.failed ?? 0;
     if (failed > 0) {
-      showToast(`Synced ${count} of ${response.total ?? count + failed} pages${pathSuffix}`, 'warning');
+      showToast(`Saved ${count} of ${response.total ?? count + failed} links${pathSuffix}`, 'warning');
     } else {
-      showToast(count === 1 ? `Synced 1 page${pathSuffix}` : `Synced ${count} pages${pathSuffix}`, 'success');
+      showToast(count === 1 ? `Saved 1 link${pathSuffix}` : `Saved ${count} links${pathSuffix}`, 'success');
     }
     return;
   }
-  showToast(`Sync failed: ${response.error || response.message || 'Unknown error'}`, 'error');
+  showToast(`Saving failed: ${response.error || response.message || 'Unknown error'}`, 'error');
 }
 
 function showToast(message, type = 'info') {
@@ -4406,10 +4456,6 @@ function startSessionInfoPolling() {
 // SYNC TO PANEL
 // ===================================
 
-function handleSyncToAll() {
-  const tabIds = (showingSyncedTabs ? browserTabs : browserTabs.filter(t => !syncedTabIds.has(t.id))).map(t => t.id);
-  if (tabIds.length > 0) openSyncToPanel(tabIds);
-}
 
 function handleSyncToSelected() {
   const tabIds = Array.from(selectedBrowserTabs);
@@ -4447,35 +4493,13 @@ async function openSyncToPanel(tabIds) {
   // Reveal the pre-selected current path and focus search so typing filters.
   expandTreeAncestors(syncToTree, getCurrentBoundPath());
   syncToOverlay.classList.add('open');
-  addPageBtn?.classList.add('active');
   syncToSearchInput?.focus();
-}
-
-// Header "+" click: when the panel is closed, grab the active tab and open the
-// Sync To tree for it; when it's open with a selection, this button IS the Sync
-// action (the overlay has no footer confirm button).
-async function handleAddPageClick(event) {
-  if (!event.shiftKey && syncToOverlay.classList.contains('open')) {
-    if (syncToSelectedPaths.size > 0) await handleSyncToConfirm();
-    return;
-  }
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (activeTab?.id == null) {
-    showToast('No active tab to send', 'error');
-    return;
-  }
-  if (event.shiftKey) {
-    await handleSyncTab(activeTab);
-    return;
-  }
-  await openSyncToPanel([activeTab.id]);
 }
 
 function closeSyncToPanel() {
   syncToOverlay.classList.remove('open');
   syncToPendingTabIds = [];
   syncToSelectedPaths.clear();
-  addPageBtn?.classList.remove('active', 'ready');
   if (syncToSearchInput) {
     syncToSearchInput.value = '';
     syncToSearchClear.style.display = 'none';
@@ -4484,17 +4508,10 @@ function closeSyncToPanel() {
 
 function updateSyncToConfirmBtn() {
   const count = syncToSelectedPaths.size;
-  syncToCount.textContent = `${count} path${count !== 1 ? 's' : ''} selected`;
-  // Confirm now lives in the overlay (footer Sync / header +). The main header
-  // "+" no longer morphs into a "Sync" pill — that flashed during slide-in.
-  // The overlay covers the popup header, so its footer Sync button is the
-  // reachable confirm inside the panel.
+  syncToCount.textContent = `${count} folder${count !== 1 ? 's' : ''} selected`;
   if (syncToConfirmBtn) {
     syncToConfirmBtn.disabled = count === 0;
-    syncToConfirmBtn.textContent = count > 0 ? `Sync to ${count} path${count !== 1 ? 's' : ''}` : 'Sync';
-  }
-  if (syncToConfirmCloseBtn) {
-    syncToConfirmCloseBtn.disabled = count === 0;
+    syncToConfirmBtn.textContent = count > 1 ? `Save to ${count} folders` : 'Save';
   }
   renderSyncToPinned();
 }
@@ -4530,30 +4547,18 @@ function unpinSyncToPath(path) {
   updateSyncToConfirmBtn();
 }
 
-// Footer "Sync": file the tabs into every checked path, dismiss the panel, keep
-// the browser tabs open.
+// Footer "Save": file the tabs into every checked folder (and save their pages
+// when "Also save the page" is ticked), then close them if the switch says so.
 async function handleSyncToConfirm() {
-  await runSyncTo(Array.from(syncToSelectedPaths), syncToPendingTabIds, { closeAfter: false });
+  await runSyncTo(Array.from(syncToSelectedPaths), syncToPendingTabIds, { pages: syncToPageCopy?.checked === true });
 }
 
-// Footer "Sync & Close": same, then close the browser tab(s) we just synced.
-async function handleSyncToConfirmAndClose() {
-  await runSyncTo(Array.from(syncToSelectedPaths), syncToPendingTabIds, { closeAfter: true });
-}
 
-// Header blue "+": fast-path the pending tab(s) into the current bound path
-// without touching the checkbox selection.
-async function handleSyncToCurrentPath() {
-  await runSyncTo([getCurrentBoundPath()], syncToPendingTabIds, { closeAfter: false });
-}
 
-// Header yellow "+": same, then close the synced browser tab(s).
-async function handleSyncToCurrentPathAndClose() {
-  await runSyncTo([getCurrentBoundPath()], syncToPendingTabIds, { closeAfter: true });
-}
 
-async function runSyncTo(paths, tabIds, { closeAfter } = {}) {
+async function runSyncTo(paths, tabIds, { pages = false } = {}) {
   if (paths.length === 0 || tabIds.length === 0) return;
+  const closeAfter = closeAfterSave() && !pages;
 
   closeSyncToPanel();
 
@@ -4565,17 +4570,21 @@ async function runSyncTo(paths, tabIds, { closeAfter } = {}) {
     if (!response.success) {
       showSyncResultToast({ success: false, error: response.error || 'Unknown error' });
     } else {
-      const pathSuffix = paths.length === 1 ? ` to ${paths[0]}` : ` to ${paths.length} paths`;
+      const pathSuffix = paths.length === 1 ? ` to ${paths[0]}` : ` to ${paths.length} folders`;
       showToast(
-        tabIds.length === 1 ? `Synced 1 page${pathSuffix}` : `Synced ${tabIds.length} pages${pathSuffix}`,
+        tabIds.length === 1 ? `Saved 1 link${pathSuffix}` : `Saved ${tabIds.length} links${pathSuffix}`,
         'success'
       );
+      if (pages) {
+        await handleSavePages(tabIds);
+        return;
+      }
       if (closeAfter) await closeTabs(tabIds);
     }
     await loadTabs();
   } catch (error) {
     console.error('Sync To failed:', error);
-    showToast('Sync To failed: ' + error.message, 'error');
+    showToast('Saving failed: ' + error.message, 'error');
   }
 }
 

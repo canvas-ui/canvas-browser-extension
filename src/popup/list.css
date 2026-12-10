@@ -335,3 +335,106 @@
 .tab-item[data-search-match="true"]:hover {
   background-color: color-mix(in oklab, var(--info) 20%, var(--info-subtle));
 }
+
+/* ── Current page card ──────────────────────────────────────────────────── */
+
+.page-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card, var(--muted));
+  flex-shrink: 0;
+}
+
+.page-card[hidden] {
+  display: none;
+}
+
+.page-card-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.page-card-favicon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+
+.page-card-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.page-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-card-meta {
+  display: flex;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.page-card-meta span:first-child:not(:empty)::after {
+  content: ' ·';
+}
+
+.page-card-status.saved {
+  color: var(--success, var(--info));
+}
+
+.page-card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.action-btn.labeled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.action-btn.labeled svg {
+  flex-shrink: 0;
+}
+
+.page-card-option {
+  margin: 0;
+}
+
+.page-card-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--info, var(--primary));
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.page-card-link[hidden] {
+  display: none;
+}
+
+.page-card-status:not(:empty) + .page-card-link::before {
+  content: '· ';
+  color: var(--muted-foreground);
+}

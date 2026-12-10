@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saved copy</title>
+  <!-- Stamps the stored theme onto <html> before first paint; see src/theme/theme-init.js. -->
+  <script src="../theme/theme-init.js"></script>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header class="bar">
+    <img class="bar-logo" src="../assets/icons/logo-wr_64x64.png" alt="Canvas">
+    <div class="bar-text">
+      <div class="bar-title" id="viewerTitle">Loading saved copy…</div>
+      <div class="bar-meta" id="viewerMeta"></div>
+    </div>
+    <select class="bar-select" id="copySelect" title="Other saved copies of this link" hidden></select>
+    <a class="bar-button" id="liveLink" target="_blank" rel="noopener noreferrer" hidden>Open live page</a>
+  </header>
+  <main class="stage" id="stage">
+    <div class="message" id="message"></div>
+  </main>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

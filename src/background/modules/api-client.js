@@ -36,35 +36,24 @@ function treeTypeFromRef(ref) {
   return WORKSPACE_TREE_TYPES.has(ref) ? ref : undefined;
 }
 
-const isFirefoxRuntime = () => typeof browser !== 'undefined' && !!browser.runtime;
+// Chrome defines the `browser` namespace too; getBrowserInfo is Firefox's own.
+const isFirefoxRuntime = () => typeof browser !== 'undefined' && typeof browser.runtime?.getBrowserInfo === 'function';
 const isLocalNetworkUrl = (url) =>
   !!url && (url.includes('127.0.0.1') || url.includes('172.16.') || url.includes('192.168.') || url.includes('10.'));
 
 /**
- * Fetch wrapper injected into the shared client. Applies the historical
- * Firefox/local-network mode handling and logs request timing (console.* is
- * dropped from production bundles by esbuild).
+ * Fetch wrapper injected into the shared client: logs request timing
+ * (console.* is dropped from production bundles by esbuild). Requests keep
+ * the default cors mode: host permissions let the extension past CORS, and
+ * no-cors would drop the Authorization header.
  */
 function extensionFetch(url, init = {}) {
   const target = String(url);
-  const isFirefox = isFirefoxRuntime();
-  const isLocalNetwork = isLocalNetworkUrl(target);
-
-  const options = { ...init };
-  if (isFirefox && isLocalNetwork) {
-    // Firefox: no CORS mode, no credentials for local network
-    options.mode = 'no-cors';
-    options.credentials = 'omit';
-  } else if (!isLocalNetwork) {
-    // Remote servers: use CORS mode
-    options.mode = 'cors';
-  }
-  // Local network in Chrome: no mode specified (default behavior)
-
+  const method = init.method || 'GET';
   const startedAt = performance.now();
-  console.log(`API Request: ${options.method || 'GET'} ${target}`, { mode: options.mode, isFirefox, isLocalNetwork });
-  return fetch(target, options).then((response) => {
-    console.info(`API Timing: ${options.method || 'GET'} ${target} ${Math.round(performance.now() - startedAt)}ms`);
+  console.log(`API Request: ${method} ${target}`);
+  return fetch(target, init).then((response) => {
+    console.info(`API Timing: ${method} ${target} ${Math.round(performance.now() - startedAt)}ms`);
     return response;
   });
 }
@@ -566,6 +555,49 @@ Firefox blocks local network requests for security reasons.
   async insertWorkspaceDocument(workspaceNameOrId, document, contextSpec = '/', featureArray = [], treeNameOrTreeId = DEFAULT_WORKSPACE_TREE_NAME) {
     return await this._req('POST', routes.workspaces.documents(encodeURIComponent(workspaceNameOrId)), {
       data: this._workspaceDocumentsBody([document], contextSpec, featureArray, treeNameOrTreeId)
+    });
+  }
+
+  /** One document of a workspace. */
+  async getWorkspaceDocument(workspaceNameOrId, documentId) {
+    return await this._req('GET', `${routes.workspaces.documents(encodeURIComponent(workspaceNameOrId))}/${encodeURIComponent(documentId)}`);
+  }
+
+  /** Relations of one document in both directions, with the related documents. */
+  async getDocumentRelations(workspaceNameOrId, documentId) {
+    const path = `${routes.workspaces.documents(encodeURIComponent(workspaceNameOrId))}/${encodeURIComponent(documentId)}/relations`;
+    return await this._req('GET', path);
+  }
+
+  /**
+   * A document's bytes and content type. Read here rather than through the
+   * shared client, which decodes every body as text.
+   */
+  async getDocumentBytes(workspaceNameOrId, documentId) {
+    const path = `${routes.workspaces.documents(encodeURIComponent(workspaceNameOrId))}/${encodeURIComponent(documentId)}/content`;
+    const response = await extensionFetch(this.buildUrl(path), {
+      headers: this.userToken ? { Authorization: `Bearer ${this.userToken}` } : {},
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS * 4)
+    });
+    if (response.status === 401 || response.status === 403) throw new AuthExpiredError(response.status);
+    if (!response.ok) throw new Error(`Reading document ${documentId} failed: HTTP ${response.status}`);
+    return {
+      contentType: response.headers.get('content-type') || 'application/octet-stream',
+      bytes: await response.arrayBuffer()
+    };
+  }
+
+  /**
+   * Save a page captured in the browser (one self-contained HTML file) as a
+   * file related to the link document `documentId`, filed beside it.
+   */
+  async saveCapturedPage(workspaceNameOrId, documentId, html, { finalUrl, to, folder } = {}) {
+    const path = `${routes.workspaces.documents(encodeURIComponent(workspaceNameOrId))}/${encodeURIComponent(documentId)}/capture`;
+    return await this._req('POST', path, {
+      params: { engine: 'SingleFile (browser extension)', ...(finalUrl ? { finalUrl } : {}), ...(to ? { to } : {}), ...(folder ? { folder } : {}) },
+      data: new Blob([html], { type: 'text/html' }),
+      headers: { 'Content-Type': 'text/html' },
+      timeout: 180000
     });
   }
 

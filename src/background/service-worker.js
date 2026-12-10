@@ -8,7 +8,7 @@ import { tabManager } from './modules/tab-manager.js';
 import { syncEngine } from './modules/sync-engine.js';
 import { contextIntegration } from './modules/context-integration.js';
 import { broadcastToast, notifySyncError, queueSyncSuccess } from './modules/toast-bridge.js';
-import { applyDocumentEventToCache } from './modules/documents-cache.js';
+import { applyDocumentEventToCache, updateDocumentInCache } from './modules/documents-cache.js';
 
 console.log('🚀 Canvas Extension Service Worker loaded and starting...');
 console.log('🚀 Service Worker: Registering tab event listeners...');
@@ -753,6 +753,15 @@ runtimeAPI.onMessage.addListener((message, sender, sendResponse) => {
       });
   };
 
+  // Scripts injected into web pages (the page-saving capture) may only ask
+  // the worker to fetch a resource for that capture; everything else is for
+  // the extension's own pages.
+  if (!sender.url?.startsWith(runtimeAPI.getURL(''))) {
+    if (message.type !== 'CAPTURE_FETCH') return false;
+    run(handleCaptureFetch(message.data).then(respond));
+    return true;
+  }
+
   // Add ping test
   if (message.type === 'PING') {
     console.log('🏓 Service Worker: PING received');
@@ -869,6 +878,21 @@ runtimeAPI.onMessage.addListener((message, sender, sendResponse) => {
   case 'SYNC_TAB':
     // Sync a single tab to Canvas
     run(handleSyncTab(message.data).then(respond));
+    return true;
+
+  case 'SAVE_PAGE':
+    // Save the tab's page as an offline copy beside its link document
+    run(handleSavePage(message.data).then(respond));
+    return true;
+
+  case 'GET_SAVED_COPIES':
+    // The saved copies (pages, files) of a link document, newest first
+    run(handleGetSavedCopies(message.data).then(respond));
+    return true;
+
+  case 'GET_SAVED_COPY':
+    // One saved copy's bytes, for the viewer page
+    run(handleGetSavedCopy(message.data).then(respond));
     return true;
 
   case 'SYNC_MULTIPLE_TABS':
@@ -2413,6 +2437,155 @@ async function handleSyncTab(data) {
       success: false,
       error: error.message
     };
+  }
+}
+
+/**
+ * Save a tab's page as one self-contained HTML file (SingleFile, in the tab,
+ * with the user's own session) and file it beside the tab's link document.
+ * The link is synced first unless the tab is already saved (or `documentId`
+ * names its document); with `contextSpec` it is synced to that path.
+ * @param {{ tabId: number, documentId?: number, contextSpec?: string }} data
+ * @returns {Promise<{ success: boolean, documentId?: number, pageDocumentId?: number, error?: string }>}
+ */
+async function handleSavePage(data) {
+  try {
+    const tab = await chrome.tabs.get(data?.tabId);
+    if (!tabManager.isActiveSyncCandidate(tab)) throw new Error('This tab cannot be saved');
+    if (tab.discarded || tab.status === 'unloaded') throw new Error('The tab is not loaded. Open it once, then save the page.');
+
+    // A tab already saved keeps its link document; syncing it again would
+    // also file it under the current path.
+    let documentId = data.documentId ?? (data.contextSpec ? null : tabManager.trackedTabs.get(tab.id)?.documentId ?? null);
+    if (documentId == null) {
+      const synced = data.contextSpec ? await syncTabsToPath([tab.id], data.contextSpec) : await handleSyncTab({ tab });
+      if (!synced.success) throw new Error(synced.error || 'Saving the link failed');
+      documentId = synced.documentId;
+    }
+    const workspace = await currentWorkspaceRef();
+    if (!workspace) throw new Error('No workspace selected');
+
+    const target = { tabId: tab.id, allFrames: true };
+    await chrome.scripting.executeScript({ target, files: ['capture/page-hooks.js'], world: 'MAIN' });
+    await chrome.scripting.executeScript({ target, files: ['capture/page-capture.js'] });
+    const [{ result: page } = {}] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => globalThis.canvasCapturePage()
+    });
+    if (!page?.content) throw new Error('The page could not be captured');
+
+    await ensureApiClientReady();
+    const response = await apiClient.saveCapturedPage(workspace, documentId, page.content, { finalUrl: page.url });
+    if (response.status !== 'success') throw new Error(response.message || 'Saving the page failed');
+    // The link now includes the copy; a same-ids listing check would not see that.
+    const link = await apiClient.getWorkspaceDocument(workspace, documentId).catch(() => null);
+    if (link?.status === 'success' && link.payload) await updateDocumentInCache({ document: link.payload });
+    return { success: true, documentId, pageDocumentId: response.payload?.documentId };
+  } catch (error) {
+    console.error('Failed to save page:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+const FILE_SCHEMA = 'data/schema/file';
+
+/**
+ * Saved copies of a link: file documents the link `includes` or that are
+ * `derived-from` it (Save page, and the server's download action).
+ * @param {{ documentId: number, workspace?: string }} data
+ */
+async function handleGetSavedCopies(data) {
+  try {
+    const workspace = data?.workspace || await currentWorkspaceRef();
+    if (!workspace) throw new Error('No workspace selected');
+    await ensureApiClientReady();
+    const response = await apiClient.getDocumentRelations(workspace, data.documentId);
+    if (response.status !== 'success') throw new Error(response.message || 'Reading relations failed');
+    const { outgoing = [], incoming = [] } = response.payload || {};
+    const copies = new Map();
+    const add = (relation, document) => {
+      if (!document || document.schema !== FILE_SCHEMA || copies.has(document.id)) return;
+      const metadata = document.metadata || {};
+      copies.set(document.id, {
+        id: document.id,
+        title: document.data?.title || metadata.filename || `Document ${document.id}`,
+        contentType: metadata.contentType || null,
+        size: metadata.size ?? null,
+        savedAt: metadata.capture?.capturedAt || document.createdAt || null,
+        sourceUrl: metadata.capture?.finalUrl || metadata.sourceUrl || null,
+        engine: metadata.capture?.engine || null
+      });
+    };
+    for (const r of outgoing) if (r.p === 'includes') add(r, r.document);
+    for (const r of incoming) if (r.p === 'derived-from') add(r, r.document);
+    const list = [...copies.values()].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')) || b.id - a.id);
+    return { success: true, workspace, copies: list };
+  } catch (error) {
+    if (error instanceof AuthExpiredError) throw error;
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * One saved copy's bytes: HTML and other text as a string, the rest base64.
+ * @param {{ documentId: number, workspace?: string }} data
+ */
+async function handleGetSavedCopy(data) {
+  try {
+    const workspace = data?.workspace || await currentWorkspaceRef();
+    if (!workspace) throw new Error('No workspace selected');
+    await ensureApiClientReady();
+    const { contentType, bytes } = await apiClient.getDocumentBytes(workspace, data.documentId);
+    if (/^\s*(text\/|application\/(xhtml\+)?xml)/i.test(contentType)) {
+      return { success: true, contentType, text: new TextDecoder().decode(bytes) };
+    }
+    const view = new Uint8Array(bytes);
+    let binary = '';
+    for (let i = 0; i < view.length; i += 0x8000) binary += String.fromCharCode.apply(null, view.subarray(i, i + 0x8000));
+    return { success: true, contentType, base64: btoa(binary) };
+  } catch (error) {
+    if (error instanceof AuthExpiredError) throw error;
+    return { success: false, error: error.message };
+  }
+}
+
+/** The workspace documents are saved to: the bound context's, else the open one. */
+async function currentWorkspaceRef() {
+  const mode = await browserStorage.getSyncMode();
+  if (mode === 'context') {
+    const context = await browserStorage.getCurrentContext();
+    if (context?.workspaceId || context?.workspaceName) return context.workspaceId || context.workspaceName;
+  }
+  const workspace = await browserStorage.getCurrentWorkspace();
+  return workspace?.name || workspace?.id || null;
+}
+
+/** Sync tabs to one path (Save to…) and report the first tab's document. */
+async function syncTabsToPath(tabIds, contextSpec) {
+  const response = await new Promise(resolve => handleSyncMultipleTabs({ tabIds, contextSpec }, resolve));
+  const documentId = response?.documentIds?.[0] ?? response?.results?.[0]?.documentId;
+  return response?.success ? { success: true, documentId } : { success: false, error: response?.error };
+}
+
+/**
+ * Fetch a resource for a page capture outside the page's CORS rules. Asked
+ * for by src/capture/page-capture.js; the body travels back as base64.
+ */
+async function handleCaptureFetch(data) {
+  try {
+    const response = await fetch(data.url, {
+      headers: data.headers || {},
+      credentials: 'include',
+      ...(data.referrer ? { referrer: data.referrer } : {})
+    });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    const headers = {};
+    response.headers.forEach((value, name) => { headers[name.toLowerCase()] = value; });
+    return { success: true, status: response.status, url: response.url, headers, base64: btoa(binary) };
+  } catch (error) {
+    return { success: false, error: error.message };
   }
 }
 

@@ -282,8 +282,9 @@ export class BrowserStorage {
     return `${mode || 'explorer'}:${scope}:${path}:${offset || 0}:${limit || 0}`;
   }
 
-  // The popup only ever reads id/title/url/favIconUrl, so cache exactly that and
-  // drop featureArray/metadata/schema/checksums/timestamps — most of the bytes.
+  // The popup reads id/title/url/favIconUrl and whether the link has saved
+  // copies (its `includes` relations), so cache exactly that and drop
+  // featureArray/metadata/schema/checksums/timestamps — most of the bytes.
   // `data:` favicons are skipped too (multi-KB for some sites); the renderer
   // already falls back to a placeholder icon.
   projectDocumentForCache(doc) {
@@ -292,12 +293,16 @@ export class BrowserStorage {
     const favIconUrl = typeof data.favIconUrl === 'string' && !data.favIconUrl.startsWith('data:')
       ? data.favIconUrl
       : undefined;
+    const includes = Array.isArray(data.relations)
+      ? data.relations.filter(relation => relation?.p === 'includes').map(({ p, to }) => ({ p, to }))
+      : [];
     return {
       id: doc.id,
       data: {
         title: data.title,
         url: data.url,
-        ...(favIconUrl ? { favIconUrl } : {})
+        ...(favIconUrl ? { favIconUrl } : {}),
+        ...(includes.length ? { relations: includes } : {})
       }
     };
   }

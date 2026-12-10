@@ -379,31 +379,6 @@
   gap: 4px;
 }
 
-/* Blue twin of the main header's red "+": files the page into the current path.
-   Always blue (never morphs to the red default add-page-btn state). */
-.sync-to-current-btn,
-.sync-to-current-btn:hover {
-  background: var(--info);
-  color: var(--info-foreground);
-  margin-left: 0;
-}
-
-.sync-to-current-btn:hover {
-  background: color-mix(in oklab, var(--info) 85%, var(--foreground));
-}
-
-/* Yellow twin: sync into current path AND close the tab. */
-.sync-to-current-close-btn,
-.sync-to-current-close-btn:hover {
-  background: var(--warning);
-  color: var(--warning-foreground);
-  margin-left: 0;
-}
-
-.sync-to-current-close-btn:hover {
-  background: color-mix(in oklab, var(--warning) 85%, var(--foreground));
-}
-
 /* Sync To searchbox row */
 .sync-to-search {
   position: relative;
@@ -490,15 +465,18 @@
   flex-shrink: 0;
 }
 
-.sync-to-footer-actions {
-  display: flex;
-  align-items: center;
+.sync-to-footer {
   gap: 8px;
 }
 
 .sync-to-count {
   font-size: var(--font-size-xs);
   color: var(--muted-foreground);
+}
+
+.sync-to-option {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
 }
 
 /* ── Sync To tree ───────────────────────────────────────────────────────── */

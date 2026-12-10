@@ -45,8 +45,7 @@ body.disconnected .header .settings-btn {
 
 /* Everything except Settings is inert while disconnected. */
 body.disconnected .selector-btn,
-body.disconnected #dockBtn,
-body.disconnected .add-page-btn {
+body.disconnected #dockBtn {
   opacity: 0.4;
   pointer-events: none;
 }
@@ -327,61 +326,6 @@ body.disconnected .disconnected-badge {
 [data-scheme="light"] #schemeBtn .scheme-icon-dark,
 [data-scheme="dark"] #schemeBtn .scheme-icon-light {
   display: block;
-}
-
-/* ── Ad-hoc "send current page" ─────────────────────────────────────────── */
-
-/* Default: red circular "+". When a Sync To path is selected (.ready) it
-   morphs into a wider "Sync" pill. */
-.add-page-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 30px;
-  min-width: 30px;
-  padding: 0;
-  margin-left: 10px;
-  border: none;
-  border-radius: 15px;
-  background: var(--destructive);
-  color: var(--destructive-foreground);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    min-width var(--duration-fast) var(--ease-standard),
-    padding var(--duration-fast) var(--ease-standard);
-}
-
-.add-page-btn:hover {
-  background: color-mix(in oklab, var(--destructive) 85%, var(--foreground));
-}
-
-.add-page-btn .add-page-label {
-  display: none;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* Selection made: hide the "+" glyph, reveal the "Sync" label, go primary blue. */
-.add-page-btn.ready {
-  min-width: 0;
-  padding: 0 14px;
-  border-radius: 15px;
-  background: var(--info);
-  color: var(--info-foreground);
-}
-
-.add-page-btn.ready:hover {
-  background: color-mix(in oklab, var(--info) 85%, var(--foreground));
-}
-
-.add-page-btn.ready .add-page-icon {
-  display: none;
-}
-
-.add-page-btn.ready .add-page-label {
-  display: inline;
 }
 
 /* Half-Life: the popup header is this app's M0 rail — solid lambda orange,

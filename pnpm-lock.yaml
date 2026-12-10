@@ -20,6 +20,9 @@ importers:
       iconify-icon:
         specifier: ^3.0.2
         version: 3.0.2
+      single-file-core:
+        specifier: 1.5.84
+        version: 1.5.84
       socket.io-client:
         specifier: ^4.8.3
         version: 4.8.3
@@ -1249,6 +1252,9 @@ packages:
   signal-exit@4.1.0:
     resolution: {integrity: sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==}
     engines: {node: '>=14'}
+
+  single-file-core@1.5.84:
+    resolution: {integrity: sha512-P6rhA92eZNGZfc35Uudki4Z+H5Ged3gee9qSNcnfHnKZ2/R+V30USgLCooQf+ydraqYZYFe1NawKr0A4zz6Iog==}
 
   socket.io-client@4.8.3:
     resolution: {integrity: sha512-uP0bpjWrjQmUt5DTHq9RuoCBdFJF10cdX9X+a368j/Ft0wmaVgxlrjvK3kjvgCODOMMOz9lcaRzxmso0bTWZ/g==}
@@ -2743,6 +2749,8 @@ snapshots:
       side-channel-weakmap: 1.0.2
 
   signal-exit@4.1.0: {}
+
+  single-file-core@1.5.84: {}
 
   socket.io-client@4.8.3:
     dependencies:

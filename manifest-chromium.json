@@ -9,7 +9,8 @@
     "notifications",
     "sidePanel",
     "tabGroups",
-    "alarms"
+    "alarms",
+    "scripting"
   ],
   "host_permissions": [
     "*://localhost/*",
