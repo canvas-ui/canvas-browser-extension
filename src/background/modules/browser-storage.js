@@ -1,6 +1,8 @@
 // Browser-compatible storage system for Canvas Extension
 // Works with both Chrome and Firefox using storage API directly
 
+import { DEFAULT_WORKSPACE_TREE_NAME } from '../../workspace-tree.js';
+
 // Browser compatibility shim
 const browserAPI = (() => {
   if (typeof chrome !== 'undefined' && chrome.storage) {
@@ -82,7 +84,7 @@ export class BrowserStorage {
         chromiumStashGroupName: 'Stashed',
         canvasTabsFetchLimit: 200,
         contextChangeBehavior: 'keep-only', // How to handle context changes: 'close-open-new', 'save-close-open-new', 'keep-open-new', 'keep-only'
-        preferredTreeType: 'context',       // Default workspace tree to sync against: 'context' | 'directory'
+        preferredTreeType: DEFAULT_WORKSPACE_TREE_NAME,
         workspaceTreeOverrides: {}           // Per-workspace override: { [workspaceId|name]: 'context' | 'directory' }
       },
       [this.KEYS.CURRENT_CONTEXT]: null,
@@ -227,9 +229,7 @@ export class BrowserStorage {
 
   // Resolve which tree to sync against for a workspace. Driven entirely by
   // settings (no per-session UI): a global preferredTreeType plus an optional
-  // per-workspace override map. Returns a tree *type name* ('context' |
-  // 'directory') which the API accepts as treeNameOrTreeId. Every workspace has
-  // both default trees, so resolving by type name needs no tree-id lookup.
+  // per-workspace override map. Explicit selections take precedence.
   async getWorkspaceTreeRef(workspaceNameOrId = null) {
     const sync = await this.getSyncSettings();
     const overrides = (sync && sync.workspaceTreeOverrides) || {};
@@ -245,7 +245,7 @@ export class BrowserStorage {
       return overrides[wsKey];
     }
 
-    return (sync && sync.preferredTreeType) || 'context';
+    return sync?.preferredTreeType || DEFAULT_WORKSPACE_TREE_NAME;
   }
 
   // Sync Settings

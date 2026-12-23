@@ -4,6 +4,7 @@
 // Shared storage layer. The popup reads the documents cache directly rather than
 // asking the service worker for it — waking an idle MV3 worker is exactly the
 // latency the cache exists to remove.
+import { workspaceTreeSegment } from '../workspace-tree.js';
 import { browserStorage } from '../background/modules/browser-storage.js';
 // Theming. The attributes are already on <html> by the time this module runs —
 // ../theme/theme-init.js stamps them before first paint — so this is only here
@@ -1849,12 +1850,12 @@ async function openCanvasWebUI() {
             console.log('Opening Canvas webui for context:', currentConnection.context.id);
           } else if (currentConnection.mode === 'explorer' && currentConnection.workspace) {
             // Explorer mode. URL forms (mirrors webui buildWorkspaceUrl):
-            //   /workspaces/:ws[/path/<path>]                 — default 'context' tree
-            //   /workspaces/:ws/trees/:tree[/path/<path>]     — named tree (e.g. directory)
+            //   /workspaces/:ws[/path/<path>]                 — default 'directory' tree
+            //   /workspaces/:ws/trees/:tree[/path/<path>]     — named tree (e.g. context)
             const workspaceName = getWorkspaceName(currentConnection.workspace);
             const contextPath = currentWorkspacePath && currentWorkspacePath !== '/' ? currentWorkspacePath : null;
             const treeRef = currentConnection.treeRef;
-            const treeSeg = treeRef && treeRef !== 'context' ? `/trees/${treeRef}` : '';
+            const treeSeg = workspaceTreeSegment(treeRef);
 
             if (contextPath) {
               targetUrl = `${serverUrl}/workspaces/${workspaceName}${treeSeg}/path${contextPath}`;

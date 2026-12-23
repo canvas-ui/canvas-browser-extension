@@ -1,3 +1,4 @@
+import { workspaceEventPath } from '../../workspace-tree.js';
 // Keeps the popup's document cache current from live WebSocket events.
 //
 // Phase 1 filled this cache when the popup opened, which still left one
@@ -36,14 +37,6 @@ function enqueue(mutator) {
   return mutationQueue;
 }
 
-// Path out of the several shapes the server uses for a context/tree selector.
-function pathFromSpec(spec) {
-  if (!spec) return null;
-  if (typeof spec === 'string') return spec;
-  if (typeof spec === 'object') return spec.path || spec.contextSpec || null;
-  return null;
-}
-
 /**
  * Which cached entries does this event touch?
  *
@@ -55,10 +48,7 @@ function scopeMatcher(payload = {}) {
   const contextId = payload.contextId ?? null;
   const workspaceId = payload.workspaceId ?? null;
   const workspaceName = payload.workspaceName ?? null;
-  const path = pathFromSpec(payload.contextSpec) ??
-    pathFromSpec(payload.context) ??
-    pathFromSpec(payload.directorySpec) ??
-    pathFromSpec(payload.directory);
+  const path = workspaceEventPath(payload);
 
   if (!contextId && !workspaceId && !workspaceName) {
     return () => true;

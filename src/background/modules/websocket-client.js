@@ -3,8 +3,6 @@
 
 import { io } from 'socket.io-client';
 
-import { browserStorage } from './browser-storage.js';
-
 export class WebSocketClient {
   constructor() {
     this.socket = null;

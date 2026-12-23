@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_TREE_NAME } from '../src/workspace-tree.js';
 import { io } from 'socket.io-client';
 
 const config = {
@@ -156,7 +157,7 @@ try {
   const insertResponse = await request('POST', `/workspaces/${encodeURIComponent(config.workspace)}/documents`, {
     token: deviceToken,
     body: {
-      treeNameOrTreeId: 'ContextTree',
+      treeNameOrTreeId: DEFAULT_WORKSPACE_TREE_NAME,
       context: '/',
       features: ['data/schema/tab', `tag/${uniqueId}`],
       documents: [{
@@ -189,7 +190,7 @@ try {
 
   const listResponse = await request(
     'GET',
-    `/workspaces/${encodeURIComponent(config.workspace)}/documents?treeNameOrTreeId=ContextTree&context=%2F&allOf=data%2Fabstraction%2Ftab&allOf=tag%2F${encodeURIComponent(uniqueId)}`,
+    `/workspaces/${encodeURIComponent(config.workspace)}/documents?treeNameOrTreeId=${DEFAULT_WORKSPACE_TREE_NAME}&context=%2F&allOf=data%2Fabstraction%2Ftab&allOf=tag%2F${encodeURIComponent(uniqueId)}`,
     { token: config.apiToken }
   );
 

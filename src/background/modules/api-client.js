@@ -10,6 +10,8 @@
 import { CanvasApiClient as CanvasHttpClient, CanvasError, isNetworkError } from '@augmentd-labs/canvas-api-client';
 import { routes, decodeJwtPayload, getJwtExpiryMs } from '@augmentd-labs/canvas-protocol';
 
+import { DEFAULT_WORKSPACE_TREE_NAME } from '../../workspace-tree.js';
+
 import { browserStorage } from './browser-storage.js';
 
 // Token helpers live in @augmentd-labs/canvas-protocol now; re-exported so
@@ -24,13 +26,9 @@ export class AuthExpiredError extends Error {
   }
 }
 
-const DEFAULT_WORKSPACE_TREE_NAME = 'context';
 const REQUEST_TIMEOUT_MS = 10000;
 
-// Our tree ref is the tree *type* ('context' | 'directory'). Sending treeType
-// explicitly lets the server pick the right selector without name-detection
-// (older servers only branch on treeType, and a name-only path falls through to
-// the context tree → "Tree is not a context tree: directory").
+// Only the standard tree names also identify their type.
 const WORKSPACE_TREE_TYPES = new Set(['context', 'directory']);
 function treeTypeFromRef(ref) {
   return WORKSPACE_TREE_TYPES.has(ref) ? ref : undefined;

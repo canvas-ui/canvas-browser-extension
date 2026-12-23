@@ -1,6 +1,7 @@
 // Canvas Extension Settings JavaScript
 // Handles settings page interactions and configuration management
 
+import { DEFAULT_WORKSPACE_TREE_NAME } from '../workspace-tree.js';
 import { DENSITY_OPTIONS, SCHEME_OPTIONS, THEMES } from '../theme/registry.js';
 import {
   clearStoredPreferences,
@@ -34,7 +35,6 @@ let autoSaveTimer = null;
 // State
 let currentAuthMode = 'token';
 let isConnected = false;
-let isBoundToContext = false;
 let availableContexts = [];
 let availableWorkspaces = [];
 let settings = {};
@@ -375,7 +375,7 @@ function collectSyncSettings() {
     syncOnlyCurrentBrowser: syncOnlyCurrentBrowser.checked,
     syncOnlyTaggedTabs: syncOnlyTaggedTabs.checked,
     syncTagFilter: syncTagFilter.value.trim(),
-    preferredTreeType: preferredTreeType.value || 'context',
+    preferredTreeType: preferredTreeType.value || DEFAULT_WORKSPACE_TREE_NAME,
     workspaceTreeOverrides: { ...treeOverrides }
   };
 }
@@ -462,7 +462,7 @@ async function loadSettings() {
         syncOnlyCurrentBrowser: savedSyncSettings.syncOnlyCurrentBrowser || false,
         syncOnlyTaggedTabs: savedSyncSettings.syncOnlyTaggedTabs || false,
         syncTagFilter: savedSyncSettings.syncTagFilter || '',
-        preferredTreeType: savedSyncSettings.preferredTreeType || 'context',
+        preferredTreeType: savedSyncSettings.preferredTreeType || DEFAULT_WORKSPACE_TREE_NAME,
         workspaceTreeOverrides: savedSyncSettings.workspaceTreeOverrides || {}
       },
       browserIdentity: response.browserIdentity || getDefaultBrowserIdentity(),
@@ -554,7 +554,7 @@ function populateForm() {
   syncTagFilter.disabled = !settings.syncSettings.syncOnlyTaggedTabs;
 
   // Workspace tree preference
-  if (preferredTreeType) preferredTreeType.value = settings.syncSettings.preferredTreeType || 'context';
+  if (preferredTreeType) preferredTreeType.value = settings.syncSettings.preferredTreeType || DEFAULT_WORKSPACE_TREE_NAME;
   treeOverrides = { ...(settings.syncSettings.workspaceTreeOverrides || {}) };
   renderTreeOverrides();
 
@@ -717,7 +717,6 @@ async function handleConnect() {
       settings.mode = 'explorer';
       settings.currentContext = null;
       settings.currentWorkspace = universeWorkspace;
-      isBoundToContext = false;
       syncModeSelect.value = 'explorer';
       workspaceSelect.value = universeWorkspace.id;
       updateModeVisibility('explorer');
@@ -882,8 +881,8 @@ async function loadWorkspaces() {
   }
 }
 
-// Render one row per workspace with a tree override select (Default / Context /
-// Directory). The overrides map is keyed by workspace id. "Default" removes the
+// Render one row per workspace with a tree override select (Default / Directory /
+// Context). The overrides map is keyed by workspace id. "Default" removes the
 // override so the global preferredTreeType applies.
 function renderTreeOverrides() {
   if (!treeOverridesList || !treeOverridesGroup) return;
@@ -908,7 +907,7 @@ function renderTreeOverrides() {
 
     const select = document.createElement('select');
     select.className = 'input-field';
-    [['', 'Default'], ['context', 'Context'], ['directory', 'Directory']].forEach(([value, label]) => {
+    [['', 'Default'], ['directory', 'Directory'], ['context', 'Context']].forEach(([value, label]) => {
       const opt = document.createElement('option');
       opt.value = value;
       opt.textContent = label;
@@ -1031,7 +1030,6 @@ async function handleBindContext() {
     if (response.success) {
       showToast(`Bound to context: ${selectedContext.id}`, 'success');
       settings.currentContext = selectedContext;
-      isBoundToContext = true;
       currentMode = 'context';
 
       // Persist mode/selection in background
@@ -1050,7 +1048,6 @@ async function handleBindContext() {
       }
     } else {
       showToast(`Failed to bind context: ${response.error}`, 'error');
-      isBoundToContext = false;
     }
   } catch (error) {
     console.error('Failed to bind context:', error);
@@ -1296,7 +1293,6 @@ function setupStorageListeners() {
           console.log('Settings: Current context changed');
           const newContext = changes.canvasCurrentContext.newValue;
           if (newContext) {
-            isBoundToContext = true;
             if (boundContextId) boundContextId.textContent = newContext.id;
             if (boundContextUrl) boundContextUrl.textContent = newContext.url;
             if (currentContext) currentContext.style.display = 'block';
@@ -1313,7 +1309,6 @@ function setupStorageListeners() {
               contextSelect.value = newContext.id;
             }
           } else {
-            isBoundToContext = false;
             if (currentContext) currentContext.style.display = 'none';
 
             // Hide green dot indicator

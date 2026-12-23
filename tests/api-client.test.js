@@ -141,3 +141,30 @@ test('getContextDocuments: allOf always includes data/schema/tab, idsOnly only w
   assert.equal(url2.searchParams.has('idsOnly'), false);
   assert.equal(url2.searchParams.has('limit'), false);
 });
+
+test('workspace defaults use directory for browsing, filing and removing tabs', async () => {
+  const { browserStorage } = await import('../src/background/modules/browser-storage.js');
+  assert.equal(await browserStorage.getWorkspaceTreeRef('ws'), 'directory');
+  await apiClient.getWorkspaceDocuments('ws', '/School');
+  await apiClient.insertWorkspaceDocuments('ws', [{ schema: 'data/schema/tab' }], '/School');
+  await apiClient.removeWorkspaceDocuments('ws', [12], '/School');
+  for (const call of calls) {
+    const params = call.init.method === 'POST' ? JSON.parse(call.init.body) : Object.fromEntries(new URL(call.url).searchParams);
+    assert.equal(params.treeNameOrTreeId, 'directory');
+    assert.equal(params.treeType, 'directory');
+    assert.equal(params.context, '/School');
+  }
+  await browserStorage.setSyncSettings({ workspaceTreeOverrides: { ws: 'context' } });
+  assert.equal(await browserStorage.getWorkspaceTreeRef('ws'), 'context');
+  assert.equal(await browserStorage.getWorkspaceTreeRef('other'), 'directory');
+  await browserStorage.setSyncSettings({ preferredTreeType: 'context' });
+  assert.equal(await browserStorage.getWorkspaceTreeRef('other'), 'context');
+});
+
+test('popup links and live event paths respect directory and explicit context selections', async () => {
+  const { workspaceTreeSegment, workspaceEventPath } = await import('../src/workspace-tree.js');
+  assert.equal(workspaceTreeSegment('directory'), '');
+  assert.equal(workspaceTreeSegment('context'), '/trees/context');
+  assert.equal(workspaceEventPath({ directorySpec: { path: '/School' } }), '/School');
+  assert.equal(workspaceEventPath({ contextSpec: '/Family' }), '/Family');
+});

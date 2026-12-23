@@ -8,6 +8,8 @@
 // - All tab closing methods open a new empty tab before closing if needed
 // - Simple approach: just add a new tab if we'd end up with zero tabs
 
+import { workspaceEventPath } from '../../workspace-tree.js';
+
 import { browserStorage } from './browser-storage.js';
 import { apiClient } from './api-client.js';
 import { tabManager } from './tab-manager.js';
@@ -323,7 +325,7 @@ export class SyncEngine {
           : (eventData.document ? [eventData.document] : null);
         const response = eventDocuments
           ? { status: 'success', payload: eventDocuments }
-          : await apiClient.getWorkspaceDocuments(wsId, eventData.contextSpec || '/', ['data/schema/tab'], { treeNameOrTreeId: await browserStorage.getWorkspaceTreeRef() });
+          : await apiClient.getWorkspaceDocuments(wsId, workspaceEventPath(eventData) || '/', ['data/schema/tab'], { treeNameOrTreeId: await browserStorage.getWorkspaceTreeRef() });
 
         if (response.status === 'success') {
           const documents = response.payload || [];
@@ -533,7 +535,7 @@ export class SyncEngine {
 
         // For tree events, contextSpec is directly in the event data
         // For regular document events, it might be nested or default to '/'
-        const eventContextSpec = eventData.contextSpec || '/';
+        const eventContextSpec = workspaceEventPath(eventData) || '/';
 
         // Check workspace match
         const workspaceMatch = (
